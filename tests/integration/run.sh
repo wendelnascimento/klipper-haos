@@ -68,6 +68,11 @@ start_app() {
         "${IMAGE}" > /dev/null
 }
 
+log_has() { # log_has <pattern>
+    # Not "docker logs | grep -q": grep stops reading at the first match, and
+    # with pipefail the broken pipe of docker logs then counts as "not found".
+    grep -q "$1" <<< "$(docker logs "${APP}" 2>&1)"
+}
 wait_for() { # wait_for <seconds> <command...>
     local timeout="$1"; shift
     local end=$((SECONDS + timeout))
@@ -272,7 +277,7 @@ for _ in 1 2 3 4 5; do
     sleep 2
 done
 sleep 5
-if docker logs "${APP}" 2>&1 | grep -q 'klipper failed 5 times'; then
+if log_has 'klipper failed 5 times'; then
     pass "Klipper is not restarted after 5 crashes"
 else
     fail "crash-loop protection did not trigger"
@@ -339,7 +344,7 @@ for _ in 1 2 3 4 5; do
     sleep 2
 done
 sleep 5
-if docker logs "${APP}" 2>&1 | grep -q 'spoolman failed 5 times'; then
+if log_has 'spoolman failed 5 times'; then
     pass "Spoolman is not restarted after 5 crashes"
 else
     fail "Spoolman crash-loop protection did not trigger"
@@ -369,7 +374,7 @@ write_options '["0.0.0.0/0"]' false
 start_app
 wait_for 30 bash -c "[[ \$(docker inspect -f '{{.State.Running}}' ${APP}) == false ]]" || true
 if [[ "$(docker inspect -f '{{.State.Running}}' "${APP}")" == "false" ]] \
-    && docker logs "${APP}" 2>&1 | grep -q 'too broad'; then
+    && log_has 'too broad'; then
     pass "unsafe trusted_networks value stops the app with a clear error"
 else
     fail "unsafe trusted_networks value was not rejected"
