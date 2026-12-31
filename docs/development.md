@@ -146,7 +146,8 @@ To move to a newer fork commit:
    Drop a patch from `klipper/e3v3se-display/patches/` once the fork has
    the same fix, or refresh it against the new files.
 4. Run all test layers, including both firmware builds and the
-   `display.cfg` profile check, and update `THIRD_PARTY_NOTICES.md`, the
+   `display.cfg` and `screen.cfg` profile checks (`khaos_screen` uses the
+   fork's knob and serial classes), and update `THIRD_PARTY_NOTICES.md`, the
    changelog and the expected MCU version in `display.md`.
 
 A Klipper bump also changes the display variant. Rebuild it and confirm

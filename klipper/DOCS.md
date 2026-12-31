@@ -214,6 +214,11 @@ firmware variant from the project's GitHub release and display firmware
 [include profiles/ender3-v3-se/display.cfg]
 ```
 
+Or, with the same firmware, include `screen.cfg` instead for Klipper HAOS's
+own interface: a live 3D view of the print, pages you turn through with the
+knob, themes and layouts. Use one of the two, not both. The options are
+explained in the file and in `docs/screen.md` in the project repository.
+
 ### Accelerometer input shaper calibration
 
 `SHAPER_CALIBRATE` with an ADXL345 measures each axis's resonance and

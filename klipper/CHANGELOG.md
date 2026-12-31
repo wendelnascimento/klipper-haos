@@ -6,6 +6,17 @@ All notable changes to this app are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- A second, optional interface for the Ender 3 V3 SE's own screen:
+  `screen.cfg` (`[khaos_screen]`), as an alternative to `display.cfg`. It
+  has a live 3D view of the print, pages you turn through with the knob,
+  seven themes or your own colors, three print layouts, a choice of pages,
+  and the total print time on the finished screen. It needs the same
+  `ender3-v3-se-display` firmware; the screen itself is not flashed. Off by
+  default. Tested with a simulated screen and in Klipper batch mode; not
+  yet tested on a printer. See `docs/screen.md`.
+
 ## [0.2.3] - 2026-11-27
 
 ### Added

@@ -57,5 +57,21 @@ Complete steps 1 to 3 above first.
 | D6 | Print from the screen | Start the calibration cube from the screen's file list (after step 13 above) | `START_PRINT` runs; pause, resume and stop from the screen work | ☐ |
 | D7 | Reconnect | Unplug and replug USB, then `FIRMWARE_RESTART` | Klipper and the screen come back | ☐ |
 
+### Klipper HAOS screen
+
+Only if you use [`screen.cfg`](screen.md) instead of `display.cfg`. Do D1
+first. Do S1 to S5 with no print running and nothing on the bed.
+
+| # | Step | How | Pass criteria | Result |
+|---|---|---|---|---|
+| S1 | Screen starts | Replace the `display.cfg` include with `screen.cfg`, `FIRMWARE_RESTART` | Klipper becomes *Ready*; clock and "Ready to print" appear, all text readable and inside its box | ☐ |
+| S2 | Knob | Turn both ways, press, hold | Clockwise goes to the next page (else set `reverse_knob`); press goes in, hold goes back | ☐ |
+| S3 | Many page changes | Turn quickly through all pages for a minute | No leftovers, missing parts or wrong colors | ☐ |
+| S4 | Values | Set the bed to 40 °C on the *Temperatures* page | Mainsail shows the same target; both temperatures agree | ☐ |
+| S5 | Control | Home, move each axis 10 mm, cool down, from the screen | Each action matches what the screen says | ☐ |
+| S6 | 3D view | Print the calibration cube | The view appears, grows with the print; no `Timer too close` and no `khaos_screen: error` in `klippy.log` | ☐ |
+| S7 | Print control | Pause, resume, change speed and Z offset; stop a second print | Each works; "Stop" asks first | ☐ |
+| S8 | Finished | Let a print finish | "Finished" with the total time, as in Mainsail's history | ☐ |
+
 Report results for D1 to D7 in the "Printer profile report" issue, with the
 display firmware version.

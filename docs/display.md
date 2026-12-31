@@ -10,6 +10,10 @@ Mainsail instead. This optional feature brings the screen and knob back
 with a Klipper menu: print a file, tune or pause a print, move and home
 axes, set the Z offset, preheat, cool down, and run your own macros.
 
+There is a second interface for the same screen, with a live 3D view of the
+print, themes and pages: [screen.md](screen.md). It uses the same firmware
+variant. You can have one of the two at a time.
+
 The display code is the work of the
 [ender3-v3-se-klipper-with-display](https://github.com/jpcurti/ender3-v3-se-klipper-with-display)
 project by jpcurti (GPL-3.0). Klipper HAOS bundles a pinned copy of the

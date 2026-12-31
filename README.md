@@ -70,6 +70,7 @@ configured yet.*
 | Slicer upload over the direct port; `trusted_networks` | **Tested** (OrcaSlicer 2.5.0 on the LAN) |
 | aarch64 (Raspberry Pi, ODROID, Green, Yellow) | **Planned** |
 | Original Ender 3 V3 SE display (firmware variant + `display.cfg`) | **Experimental**: works on one printer (reported); not every checklist step done |
+| Klipper HAOS screen for the same display (`screen.cfg`) | **Tested** with a simulated screen and in Klipper batch mode; **not yet** on a printer |
 | Accelerometer input shaper calibration (`numpy`, USB ADXL345 as `[mcu adxl]`) | **Tested** in containers and Klipper batch mode; **not yet** on a printer |
 | Pressure-sensor Z-offset, camera, timelapse | **Planned / not supported** |
 
@@ -202,7 +203,8 @@ issues privately as described in [SECURITY.md](SECURITY.md).
 ## License
 
 The project's own code and documentation are released under the
-[MIT License](LICENSE). The app image bundles GPL-3.0 software (Klipper,
+[MIT License](LICENSE), except the screen module in `klipper/screen/`, which
+is [GPL-3.0](klipper/screen/LICENSE). The app image bundles GPL-3.0 software (Klipper,
 Moonraker, Mainsail) and other third-party components under their own
 licenses; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). This is an
 independent community project, not affiliated with the Klipper, Moonraker,

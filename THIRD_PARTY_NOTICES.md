@@ -1,6 +1,6 @@
 # Third-party software and licenses
 
-The Klipper HAOS repository's own code and documentation are MIT licensed
+The Klipper HAOS repository's own code and documentation, except `klipper/screen/` (GPL-3.0), are MIT licensed
 (see [LICENSE](LICENSE)). The **container image** that this repository
 builds and publishes bundles third-party software. Each component keeps its
 own license; the MIT license does not replace or override any of them.
@@ -53,6 +53,10 @@ distributing these programs, so the project:
   Klipper passes with `klippy:notify_mcu_error`, so an MCU error during
   connect no longer crashes Klipper. The complete corresponding source is
   the fork commit plus that patch;
+* adds its own Klipper module `khaos_screen` (`klipper/screen/`), which runs
+  inside Klipper and builds on the display modules above. It is therefore
+  licensed under GPL-3.0 (`klipper/screen/LICENSE`), not MIT. Its source is
+  part of this repository and of the image;
 * pins every component to an exact commit so the corresponding source can
   always be identified;
 * keeps the build recipe (`klipper/Dockerfile`) public, which is the

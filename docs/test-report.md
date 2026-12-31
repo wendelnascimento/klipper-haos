@@ -3,6 +3,31 @@
 This report lists **only tests that were actually executed**, with their
 real results. Anything not listed here has not been tested.
 
+## Klipper HAOS screen for the Ender 3 V3 SE (unreleased) — 2026-12-31
+
+Local, on the maintainer's Windows PC with Docker Desktop. **No printer and
+no real screen were used.**
+
+* Image build, static checks, unit tests (176) and integration tests
+  (80/80) passed.
+* **Drawing:** the unit tests decode the exact bytes for the screen. In 60
+  random runs of 140 steps through all pages, themes and layouts, the
+  partly updated picture was the same as a complete redraw. No command was
+  outside the screen or too long for a message to the mainboard. The font
+  and the speed of the real screen are assumptions in this test.
+* **In real Klipper (batch mode, display firmware dictionary):**
+  `screen.cfg` loads, the first page is drawn, all existing profile cases
+  pass, and the standard firmware is refused (no serial bridge).
+  `display.cfg` still passes the same cases.
+* **3D view:** three real OrcaSlicer files (120 and 384 layers) gave
+  recognizable pictures. A file of 49 MB with 2304 layers took 5.0 s and
+  51 MB of memory on the PC; the Celeron host was not measured.
+* **Calculated, not measured:** first drawing of a page with the 3D view
+  1.5 s when idle and 2.2 s during a print, other pages 0.1 to 0.4 s.
+
+Not tested: everything in the
+[S1 to S8 checklist](hardware-validation.md#klipper-haos-screen).
+
 ## Accelerometer input shaper calibration (unreleased) — 2026-11-27
 
 Local, on the maintainer's Windows PC with Docker Desktop. No printer and
