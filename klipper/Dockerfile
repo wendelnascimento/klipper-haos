@@ -114,6 +114,10 @@ RUN for p in /tmp/e3v3se-display-patches/*.patch; do \
         git -C /opt/klipper apply --check "${p}" && git -C /opt/klipper apply "${p}" || exit 1; \
     done
 
+# Our own interface for the same screen, [khaos_screen]. It uses the knob and
+# serial code of the display modules above and is inactive without its section.
+COPY screen/khaos_screen /opt/klipper/klippy/extras/khaos_screen
+
 RUN python3 -m venv /opt/venv/klippy \
     && /opt/venv/klippy/bin/pip install \
         -r /opt/klipper/scripts/klippy-requirements.txt \
