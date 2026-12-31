@@ -1,8 +1,10 @@
 # Klipper HAOS screen for the Ender 3 V3 SE (experimental)
 
-> **Status: experimental, not yet tested on a printer.** The pages below are
-> drawn by a simulator from the exact commands the module sends. How the
-> real screen shows them has not been checked yet.
+> **Status: experimental, tested on one printer** with one short print (see
+> the [test report](test-report.md)). Stopping a print and changing the Z
+> offset from the screen have not been tested yet. The pages below are drawn
+> by a simulator from the exact commands the module sends; the letters on the
+> real screen can look a little different.
 
 An interface of our own for the printer's original screen and knob, as an
 alternative to the menu in [display.md](display.md).

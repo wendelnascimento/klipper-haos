@@ -11,7 +11,7 @@ updates, backs up and supervises it like any other app.
 > **Status: experimental (v0.3.0).** The app is tested automatically in
 > containers and runs on a real Home Assistant OS host. It has driven one
 > Ender 3 V3 SE through real prints, the longest 18 hours (see the
-> [test report](docs/test-report.md)). That is one printer, and the
+> [test report](docs/test-report.md)). That is one printer, and most
 > hardware checklist results are not yet recorded. Read
 > [Known limitations](#known-limitations) before using it with a printer.
 
@@ -70,7 +70,7 @@ configured yet.*
 | Slicer upload over the direct port; `trusted_networks` | **Tested** (OrcaSlicer 2.5.0 on the LAN) |
 | aarch64 (Raspberry Pi, ODROID, Green, Yellow) | **Planned** |
 | Original Ender 3 V3 SE display (firmware variant + `display.cfg`) | **Experimental**: works on one printer (reported); not every checklist step done |
-| Klipper HAOS screen for the same display (`screen.cfg`) | **Tested** with a simulated screen and in Klipper batch mode; **not yet** on a printer |
+| Klipper HAOS screen for the same display (`screen.cfg`) | **Tested on one printer** with one short print; stopping a print and the Z offset from the screen: not yet |
 | Accelerometer input shaper calibration (`numpy`, USB ADXL345 as `[mcu adxl]`) | **Tested** in containers and Klipper batch mode; **not yet** on a printer |
 | Pressure-sensor Z-offset, camera, timelapse | **Planned / not supported** |
 

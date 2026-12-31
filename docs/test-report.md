@@ -3,6 +3,33 @@
 This report lists **only tests that were actually executed**, with their
 real results. Anything not listed here has not been tested.
 
+## Klipper HAOS screen on a real printer (v0.3.0) — 2026-12-31
+
+One Ender 3 V3 SE with the `ender3-v3-se-display` firmware, on the Home
+Assistant OS host (Celeron N4000). "Reported" is what the maintainer saw at
+the printer; "observed" was read from Moonraker or `klippy.log`. Steps are
+from the [checklist](hardware-validation.md#klipper-haos-screen).
+
+| # | Step | Result |
+|---|---|---|
+| S1 | Screen starts | **Pass.** Observed: Klipper *Ready* after `FIRMWARE_RESTART`, no errors. Reported: looks right |
+| S2 | Knob | **Partly.** Reported: turning and pressing work. Direction and holding were not reported separately |
+| S3 | Many page changes | **Pass**, less strict than the step. Reported: scrolling looks fine. Not timed for a full minute |
+| S4 | Values | **Pass.** Bed set to 40 °C on the screen; observed: the target went 20, 35, 40 °C and the bed heated |
+| S5 | Control | **Pass.** Reported: the axis moves work. Observed: all axes homed; "Cool down" set the bed target to 0 |
+| S6 | 3D view | **Pass**, with a retraction tower (107 layers) instead of the cube. Reported: the view grew with the print. Observed: no `Timer too close` and no `khaos_screen` errors |
+| S7 | Print control | **Partly.** Observed: pause, resume, speed 90 % and back to 100 %. **Not tested:** stopping a print and the Z offset |
+| S8 | Finished | **Pass.** Reported: "0h 11m". Observed: 681 s (11 min 21 s) in the history |
+
+During the print the mainboard connection had no resent and no invalid
+bytes. The highest rate, averaged over about 5 seconds, was 5.9 kB/s for
+everything sent to the mainboard.
+
+Not tested: stopping a print and changing the Z offset from the screen,
+long prints and large files with the 3D view, the other themes and layouts
+on the real screen, and any other printer. The drawing times were not
+measured.
+
 ## Klipper HAOS screen for the Ender 3 V3 SE (v0.3.0, before release) — 2026-12-31
 
 Local, on the maintainer's Windows PC with Docker Desktop. **No printer and
@@ -25,8 +52,9 @@ no real screen were used.**
 * **Calculated, not measured:** first drawing of a page with the 3D view
   1.5 s when idle and 2.2 s during a print, other pages 0.1 to 0.4 s.
 
-Not tested: everything in the
-[S1 to S8 checklist](hardware-validation.md#klipper-haos-screen).
+Not tested in this run: everything in the
+[S1 to S8 checklist](hardware-validation.md#klipper-haos-screen). See the run
+on a real printer above.
 
 ## Accelerometer input shaper calibration (unreleased) — 2026-11-27
 
