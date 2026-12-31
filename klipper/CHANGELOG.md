@@ -6,6 +6,8 @@ All notable changes to this app are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-31
+
 ### Added
 
 - A second, optional interface for the Ender 3 V3 SE's own screen:

@@ -3,7 +3,7 @@
 This report lists **only tests that were actually executed**, with their
 real results. Anything not listed here has not been tested.
 
-## Klipper HAOS screen for the Ender 3 V3 SE (unreleased) — 2026-12-31
+## Klipper HAOS screen for the Ender 3 V3 SE (v0.3.0, before release) — 2026-12-31
 
 Local, on the maintainer's Windows PC with Docker Desktop. **No printer and
 no real screen were used.**
