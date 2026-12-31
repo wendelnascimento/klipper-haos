@@ -138,11 +138,13 @@ check "moonraker.conf was seeded" test -f "${WORK}/config/moonraker.conf"
 check "generated Klipper include exists" test -f "${WORK}/config/klipper-haos/generated.cfg"
 check "Ender 3 V3 SE profile was installed" test -f "${WORK}/config/profiles/ender3-v3-se/printer.cfg"
 check "optional display.cfg installed, not included by default" bash -c "test -f '${WORK}/config/profiles/ender3-v3-se/display.cfg' && ! grep -q 'display.cfg' '${WORK}/config/printer.cfg'"
+check "optional screen.cfg installed, not included by default" bash -c "test -f '${WORK}/config/profiles/ender3-v3-se/screen.cfg' && ! grep -q 'screen.cfg' '${WORK}/config/printer.cfg'"
 check "optional adxl.cfg installed, not included by default" bash -c "test -f '${WORK}/config/profiles/ender3-v3-se/adxl.cfg' && ! grep -q 'adxl.cfg' '${WORK}/config/printer.cfg'"
 check "numpy is not on Klipper's import path by default" klippy_has_no_pythonpath
 check "without numpy, Klipper's shaper calibration says numpy is missing" shaper_reports_numpy_missing
 check "no [mcu adxl] without the option 'adxl_serial_device'" bash -c "! grep -q 'mcu adxl' '${WORK}/config/klipper-haos/generated.cfg'"
 check "display modules bundled in Klipper" docker exec "${APP}" sh -c 'cd /opt/klipper/klippy/extras && test -f e3v3se_display.py && test -f TJC3224.py && test -f printerInterface.py && test -f serial_bridge.py'
+check "Klipper HAOS screen module bundled in Klipper" docker exec "${APP}" sh -c 'cd /opt/klipper/klippy/extras/khaos_screen && test -f __init__.py && test -f draw.py && test -f model.py && test -f ui.py'
 check "display survives klippy:notify_mcu_error (msg, details)" docker exec -i "${APP}" \
     /opt/venv/klippy/bin/python - < "${HERE}/check_display_mcu_error.py"
 check "Klipper reports the missing serial device" bash -c "curl -sf '${INGRESS}/printer/info' | grep -q \"Option 'serial' in section 'mcu' must be specified\""

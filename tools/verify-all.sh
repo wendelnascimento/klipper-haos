@@ -40,6 +40,9 @@ run "profile validation (accelerometer)" bash tests/profile/check-profile.sh "${
     firmware/out/ender3-v3-se adxl.cfg "" adxl=firmware/out/fly-adxl345-usb
 run "profile validation (display)" bash tests/profile/check-profile.sh "${IMAGE}" ender3-v3-se \
     firmware/out/ender3-v3-se-display display.cfg firmware/out/ender3-v3-se
+run "profile validation (Klipper HAOS screen)" bash tests/profile/check-profile.sh "${IMAGE}" ender3-v3-se \
+    firmware/out/ender3-v3-se-display screen.cfg firmware/out/ender3-v3-se
+run "Klipper HAOS screen in Klipper" bash tests/profile/check-screen.sh "${IMAGE}" firmware/out/ender3-v3-se-display
 run "integration tests" bash tests/integration/run.sh "${IMAGE}"
 
 echo; echo "######## Summary"

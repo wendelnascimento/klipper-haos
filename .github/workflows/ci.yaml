@@ -89,6 +89,12 @@ jobs:
           bash tests/profile/check-profile.sh klipper-haos:test ender3-v3-se \
             firmware/out/ender3-v3-se-display display.cfg firmware/out/ender3-v3-se
 
+      - name: Validate printer profile with the Klipper HAOS screen (Klipper batch mode)
+        run: |
+          bash tests/profile/check-profile.sh klipper-haos:test ender3-v3-se \
+            firmware/out/ender3-v3-se-display screen.cfg firmware/out/ender3-v3-se
+          bash tests/profile/check-screen.sh klipper-haos:test firmware/out/ender3-v3-se-display
+
       - name: Container integration tests
         run: bash tests/integration/run.sh klipper-haos:test
 
