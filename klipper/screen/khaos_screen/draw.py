@@ -15,6 +15,7 @@ rectangles, connected lines, and text in its 8 x 16 font. Large digits and
 icons are made of rectangles, which is why every color can change without
 flashing the screen.
 """
+import array
 import collections
 import struct
 import unicodedata
@@ -214,20 +215,33 @@ class Page:
         self._add(key, "line", box, (color, tuple(points)), bg)
 
 
-Art = collections.namedtuple("Art", "x y cell w h cells colors")
-Art.__doc__ = """A picture made of cells: one byte per cell, an index in colors.
+Art = collections.namedtuple("Art", "x y cell w h cells colors plain")
+Art.__doc__ = """A picture made of cells: an array of indexes in colors.
 
 Index 0 is the background. It is drawn after everything else, from the bottom
-up, and only cells that differ from the screen are sent."""
+up, and only cells that differ from the screen are sent. A new picture is first
+drawn with large cells, then refined; plain gives the index to use for that.
+The cells may be changed in place while the picture is being drawn."""
 
 
-def merge_cells(art, have, y0, y1):
-    """Cells in rows y0..y1 that changed, as few rectangles per color."""
-    w, want = art.w, art.cells
-    todo = bytearray(want[y0 * w:y1 * w])
-    old = have[y0 * w:y1 * w]
+def coarse_cells(art, y0, y1, size):
+    """Rows y0..y1 with size x size cells that show only their middle."""
+    out = array.array("H")
+    for y in range(y0, y1, size):
+        middle = min(art.h - 1, y + size // 2) * art.w
+        row = array.array("H")
+        for x in range(0, art.w, size):
+            value = art.cells[middle + min(art.w - 1, x + size // 2)]
+            row.extend([art.plain[value]] * min(size, art.w - x))
+        out.extend(row * min(size, y1 - y))
+    return out
+
+
+def merge_cells(art, todo, old, y0):
+    """Cells from row y0 on that changed, as few rectangles per color."""
+    w = art.w
     open_ = [a != b for a, b in zip(todo, old)]
-    rows, out = y1 - y0, []
+    rows, out = len(todo) // w, []
     for y in range(rows):
         base = y * w
         x = 0
@@ -262,7 +276,8 @@ def overlap(a, b):
 
 
 class Canvas:
-    BAND = 8  # rows of cells that are worked out at a time
+    BAND = 8    # rows of cells that are worked out at a time
+    COARSE = 4  # pixels, size of the cells in the first picture
 
     def __init__(self):
         self.queue = collections.deque()
@@ -274,7 +289,7 @@ class Canvas:
         self.queue.clear()
         self.shown = []
         self.color = None
-        self.art = self.art_have = None
+        self.art = self.art_have = self.art_coarse = None
         self.art_queue = collections.deque()
 
     # -- what to draw
@@ -290,7 +305,9 @@ class Canvas:
             self._difference(page)
         if page.art:
             if self.art_have is None:
-                self.art_have = bytearray(len(page.art.cells))
+                self.art_have = array.array("H", [0]) * len(page.art.cells)
+                # The next band of the first picture, None when it is complete
+                self.art_coarse = (page.art.h - 1) // self.BAND * self.BAND
             self.art = page.art
         self.shown = page.ops
 
@@ -400,21 +417,34 @@ class Canvas:
                     or self.art and self.art_have != self.art.cells)
 
     def _next_band(self):
-        art, step = self.art, self.BAND * self.art.w
+        art = self.art
+        if self.art_coarse is not None:
+            y0 = self.art_coarse
+            self.art_coarse = y0 - self.BAND if y0 else None
+            self._band(y0, coarse_cells(art, y0, min(art.h, y0 + self.BAND),
+                                        max(1, self.COARSE // art.cell)))
+            return
+        step = self.BAND * art.w
         for y0 in range((art.h - 1) // self.BAND * self.BAND, -1, -self.BAND):
             a = y0 * art.w
-            if self.art_have[a:a + step] != art.cells[a:a + step]:
-                y1 = min(art.h, y0 + self.BAND)
-                self.art_queue.extend(merge_cells(art, self.art_have, y0, y1))
-                self.art_have[a:a + step] = art.cells[a:a + step]
+            want = art.cells[a:a + step]
+            if self.art_have[a:a + step] != want:
+                self._band(y0, want)
                 return
+
+    def _band(self, y0, want):
+        a = y0 * self.art.w
+        self.art_queue.extend(merge_cells(
+            self.art, want, self.art_have[a:a + len(want)], y0))
+        self.art_have[a:a + len(want)] = want
 
     def pump(self):
         """The next bytes for the screen and the pause after them, or None."""
         if self.queue:
             item = self.queue.popleft()
         else:
-            if not self.art_queue and self.art:
+            while not self.art_queue and self.art and (
+                    self.art_coarse is not None or self.art_have != self.art.cells):
                 self._next_band()
             if not self.art_queue:
                 return None

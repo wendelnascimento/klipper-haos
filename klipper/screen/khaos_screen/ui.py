@@ -14,7 +14,7 @@ Hold = leave. "Back" at the bottom also leaves.
 import math
 import time
 
-from . import draw
+from . import draw, model
 
 THEMES = {  # background, accent
     "coral": ("141214", "ff5a4f"),
@@ -112,6 +112,7 @@ class Ui:
         self.items = []
         self.direction, self.full = 0, True
         self._mode = None
+        self.colors_for = self.colors = None
 
     # -- what the user does
     def visible(self):
@@ -230,20 +231,34 @@ class Ui:
             self.p.text("more", 120, 232, text, self.c.muted, chars=20, align="c")
 
     def _model_colors(self):
-        c = self.c
+        """The color of every index in Model.cells()."""
+        c, mixes = self.c, self.s.model.mixes
         base = c.accent
-        if self.c.model_color == "spool" and self.s.spool:
+        if c.model_color == "spool" and self.s.spool:
             base = self.s.spool["color"]
-        colors = {0: c.bg, 14: draw.mix(c.bg, c.ink, .1), 16: draw.mix(c.bg, c.ink, .34)}
-        for i, dark in enumerate((.52, .3, .08, 0, .45, .62)):
-            colors[2 * i + 2] = draw.mix(base, "000000", dark)
-            colors[2 * i + 3] = draw.mix(c.bg, c.ink, .36 - dark * .26)
-        return colors
+        if self.colors_for == (base, mixes):
+            return self.colors
+        bed, edge = draw.mix(c.bg, c.ink, .1), draw.mix(c.bg, c.ink, .34)
+        printed, waiting = ({0: c.bg, model.BED: bed, model.EDGE: edge}
+                            for _ in range(2))
+        dark = {n + 1: .62 - .54 * n / (model.WALL_TONES - 1)
+                for n in range(model.WALL_TONES)}
+        dark.update({model.TOP: -.18, model.INSIDE: .5, model.SUPPORT: .66})
+        for shade, amount in dark.items():
+            printed[shade] = draw.mix(base, "000000" if amount > 0 else "ffffff",
+                                      abs(amount))
+            waiting[shade] = draw.mix(c.bg, c.ink, .36 - amount * .28)
+        self.colors = [
+            draw.mix((waiting if bits & 2 else printed)[a],
+                     (waiting if bits & 1 else printed)[b], part / 4.)
+            for a, b, part in mixes for bits in range(4)]
+        self.colors_for = (base, mixes)
+        return self.colors
 
     def _model(self, layer):
         m = self.s.model
         self.p.art = draw.Art(14, 32, m.cell, m.w, m.h, m.cells(layer),
-                              self._model_colors())
+                              self._model_colors(), m.plain)
 
     # -- the page as a whole
     def build(self):

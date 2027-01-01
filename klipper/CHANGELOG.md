@@ -6,6 +6,13 @@ All notable changes to this app are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The 3D view of `screen.cfg` uses every pixel of the screen, with soft
+  edges, eight shades for walls and a closer view of small prints. It is
+  drawn roughly first and then gets sharp. Tested with a simulated screen;
+  not yet tested on a printer.
+
 ## [0.3.0] - 2026-12-31
 
 ### Added

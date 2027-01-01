@@ -10,27 +10,32 @@ because reading a large file takes seconds and must never hold up Klipper.
 
 The bed is seen from the front corner. In that view a higher layer always
 hides a lower one, so drawing the layers in order leaves the finished surface.
-Every cell of the picture stores its shade and the layer that made it; the
-screen colors the cells up to the current layer and leaves the rest gray.
+It is drawn at twice the resolution of the screen; every pixel then keeps the
+two main shades below it and the layers that made them. The screen colors what
+is below the current layer and leaves the rest gray.
 """
 import array
 import base64
 import bisect
 import json
 import math
+import operator
 import os
 import re
 import sys
 
-VERSION = 1
+VERSION = 2
 VIEW_W, VIEW_H = 212, 196  # pixels
 MAX_SEGMENTS = 5000000
-MAX_RECTS = 420   # above this, larger cells are used so that drawing stays quick
-MAX_ZOOM = 4.5    # pixels per mm; beyond it single lines would show gaps
+MAX_RECTS = 5000  # above this the picture is made simpler, so that drawing ends
+MAX_ZOOM = 8.     # pixels per mm
+LINE = .45        # mm, width of a printed line
+SUB = 2           # drawn this much larger, for soft edges
 SKIP = {"Custom", "Skirt", "Prime tower", "Wipe tower", "Skirt/Brim"}
 SX, SY, SZ = math.cos(math.radians(30)), .5, .82
-# Shades: 1-3 walls from dark to light, 4 top, 5 inside, 6 support, 7-8 bed
-TOP, INSIDE, SUPPORT, BED, EDGE = 4, 5, 6, 7, 8
+# Shades: 1-8 walls from dark to light, then the top, inside, support and bed
+WALL_TONES = 8
+TOP, INSIDE, SUPPORT, BED, EDGE = 9, 10, 11, 12, 13
 WALLS = {"Outer wall", "Overhang wall", "External perimeter",
          "Overhang perimeter", "WALL-OUTER"}
 TOPS = {"Top surface", "Top solid infill", "Ironing", "SKIN", "Bridge"}
@@ -171,38 +176,38 @@ def arc(x, y, nx, ny, i, j, clockwise):
     return out + [(nx, ny)]
 
 
-def rasterize(data, cell):
-    points, shades, starts, heights = data[:4]
-    w, h = VIEW_W // cell, VIEW_H // cell
-    # Bounds without supports, unless there is nothing else
-    us, vs = [], []
-    x0 = y0 = 1e9
-    x1 = y1 = -1e9
-    for i in range(0, len(points), 4):
-        ax, ay, bx, by = points[i:i + 4]
-        x0, x1 = min(x0, ax, bx), max(x1, ax, bx)
-        y0, y1 = min(y0, ay, by), max(y1, ay, by)
-    margin = max(3., .08 * max(x1 - x0, y1 - y0))
-    x0, y0, x1, y1 = x0 - margin, y0 - margin, x1 + margin, y1 + margin
-    top = heights[-1]
+def extent(points, starts, heights, corners):
+    """The box around the print and the bed in the picture, in mm."""
+    us = [(x - y) * SX for x, y in corners]
+    vs = [-(x + y) * SY for x, y in corners]
+    for a, b, z in zip(starts, starts[1:] + [len(points) // 4], heights):
+        xs, ys = points[4 * a:4 * b:2], points[4 * a + 1:4 * b:2]
+        across = array.array("f", map(operator.sub, xs, ys))
+        along = array.array("f", map(operator.add, xs, ys))
+        us += [min(across) * SX, max(across) * SX]
+        vs += [-max(along) * SY - z * SZ, -min(along) * SY - z * SZ]
+    return min(us), min(vs), max(us), max(vs)
 
-    def flat(x, y, z):
-        return (x - y) * SX, -(x + y) * SY - z * SZ
-    for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1)):
-        for z in (0., top):
-            u, v = flat(x, y, z)
-            us.append(u)
-            vs.append(v)
-    zoom = min((VIEW_W - 4) / (max(us) - min(us)), (VIEW_H - 4) / (max(vs) - min(vs)),
-               MAX_ZOOM) / cell
-    ox = w / 2. - (max(us) + min(us)) / 2. * zoom
-    oy = h / 2. - (max(vs) + min(vs)) / 2. * zoom
+
+def rasterize(data, cell):
+    """Shade and layer of every dot, SUB x SUB dots for each cell."""
+    points, shades, starts, heights = data[:4]
+    w, h = VIEW_W // cell * SUB, VIEW_H // cell * SUB
+    xs, ys = points[::2], points[1::2]
+    x0, y0, x1, y1 = min(xs), min(ys), max(xs), max(ys)
+    del xs, ys
+    margin = max(2., .05 * max(x1 - x0, y1 - y0))
+    x0, y0, x1, y1 = x0 - margin, y0 - margin, x1 + margin, y1 + margin
+    bed = ((x0, y0), (x1, y0), (x1, y1), (x0, y1))
+    left, upper, right, lower = extent(points, starts, heights, bed)
+    zoom = min((VIEW_W - 6) / (right - left), (VIEW_H - 6) / (lower - upper),
+               MAX_ZOOM) * SUB / cell
+    ox = w / 2. - (right + left) / 2. * zoom
+    oy = h / 2. - (lower + upper) / 2. * zoom
     layer = array.array("H", [0]) * (w * h)
     shade = bytearray(w * h)
 
-    # The bed below the print
-    corners = [(flat(x, y, 0.)[0] * zoom + ox, flat(x, y, 0.)[1] * zoom + oy)
-               for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))]
+    corners = [((x - y) * SX * zoom + ox, oy - (x + y) * SY * zoom) for x, y in bed]
     for j in range(h):
         cross = []
         for (ax, ay), (bx, by) in zip(corners, corners[1:] + corners[:1]):
@@ -211,12 +216,20 @@ def rasterize(data, cell):
         if len(cross) == 2:
             a, b = max(0, int(min(cross))), min(w - 1, int(max(cross)))
             shade[j * w + a:j * w + b + 1] = bytes([BED]) * (b - a + 1)
-            shade[j * w + a] = shade[j * w + b] = EDGE
+            for i in range(SUB):
+                shade[j * w + min(w - 1, a + i)] = EDGE
+                shade[j * w + max(0, b - i)] = EDGE
 
+    # A line is as wide as in reality, or nozzle-wide gaps would show
+    brush = max(1, int(math.ceil(LINE * zoom)))
+    stride = float(max(1, brush // 2))
     kx, ky = SX * zoom, SY * zoom
+    ox, oy = ox - (brush - 1) / 2., oy - (brush - 1) / 2.
+    tones = [bytes([n]) * brush for n in range(EDGE + 1)]
     bounds = list(starts) + [len(shades)]
     for n, z in enumerate(heights):
         lift = oy - z * SZ * zoom
+        mark = array.array("H", [n + 1]) * brush
         for s in range(bounds[n], bounds[n + 1]):
             ax, ay, bx, by = points[4 * s:4 * s + 4]
             u0, v0 = (ax - ay) * kx + ox, lift - (ax + ay) * ky
@@ -225,65 +238,143 @@ def rasterize(data, cell):
             if tone == 1:
                 # Light from the right: how far the wall faces it
                 dx, dy = bx - ax, by - ay
-                size = math.hypot(dx, dy) or 1.
-                facing = abs(dy) / size
-                tone = 3 if facing > .8 else 2 if facing > .38 else 1
-            steps = int(max(abs(u1 - u0), abs(v1 - v0))) + 1
+                tone += int((WALL_TONES - 1) * abs(dy)
+                            / (math.hypot(dx, dy) or 1.) + .5)
+            paint = tones[tone]
+            steps = int(max(abs(u1 - u0), abs(v1 - v0)) / stride) + 1
             du, dv = (u1 - u0) / steps, (v1 - v0) / steps
             for _ in range(steps + 1):
                 i, j = int(u0), int(v0)
-                if 0 <= i < w and 0 <= j < h:
-                    p = j * w + i
-                    layer[p] = n + 1
-                    shade[p] = tone
+                if 0 <= i <= w - brush and 0 <= j <= h - brush:
+                    for p in range(j * w + i, (j + brush) * w + i, w):
+                        layer[p:p + brush] = mark
+                        shade[p:p + brush] = paint
                 u0 += du
                 v0 += dv
+    find_tops(w, h, layer, shade, heights, SZ * zoom)
     return w, h, layer, shade
 
 
-def find_tops(w, h, layer, shade):
-    """Several rows of one layer are a flat top, whatever the slicer calls it."""
-    source = bytes(shade)
-    for p in range(w, w * (h - 1)):
-        if source[p] in (1, 2, 3, INSIDE) and layer[p - w] == layer[p] == layer[p + w]:
-            shade[p] = TOP
+def find_tops(w, h, layer, shade, heights, scale):
+    """A dot with nothing printed above it is a top, whatever the slicer says.
+
+    On a wall the dots a little higher in the picture belong to higher layers.
+    On a top they belong to the same layer, or to something behind it.
+    """
+    gaps = [b - a for a, b in zip([0.] + heights, heights)]
+    up = int(math.ceil(1.5 * max(gaps) * scale)) + 1
+    rise = .4 * up / scale
+    limit = [0] + [bisect.bisect_left(heights, z + rise) + 1 for z in heights]
+    inside = tuple(range(1, WALL_TONES + 1)) + (INSIDE,)
+    for p in range(up * w + SUB, w * h - SUB):
+        if shade[p] in inside:
+            least, above = limit[layer[p]], p - up * w
+            # Beside it as well: the edge of a wall is not perfectly straight
+            if (layer[above] < least and layer[above - SUB] < least
+                    and layer[above + SUB] < least):
+                shade[p] = TOP
 
 
-def smooth(w, h, layer, shade):
+def alike(a, b):
+    """Shades so close that blending them would only cost time."""
+    return a == b or (max(a, b) <= WALL_TONES and abs(a - b) <= 2 and min(a, b))
+
+
+def reduce_dots(w, h, layer, shade, soft):
+    """For every cell: its main shade and layer, the next ones, and how much."""
+    out = []
+    for j in range(0, h, SUB):
+        for i in range(j * w, (j + 1) * w, SUB):
+            places = (i, i + 1, i + w, i + w + 1)
+            found = {}
+            for p in places:
+                found.setdefault(shade[p], []).append(layer[p])
+            if len(found) == 1:
+                out.append((shade[i], max(found[shade[i]]), 0, 0, 0))
+                continue
+            first, second = sorted(found, key=lambda s: (-len(found[s]), s))[:2]
+            if not soft or alike(first, second):
+                out.append((first, max(found[first]), 0, 0, 0))
+            else:
+                out.append((first, max(found[first]), second, max(found[second]),
+                            1 if len(found[second]) == 1 else 2))
+    return out
+
+
+def smooth(w, h, cells):
     """Remove single odd cells; they cost time to draw and look like noise."""
-    for _ in range(2):
-        source, source_layer = bytes(shade), array.array("H", layer)
-        for j in range(1, h - 1):
-            for i in range(1, w - 1):
-                p = j * w + i
-                if source[p] == EDGE:
-                    continue
-                near = (p - 1, p + 1, p - w, p + w)
-                values = [source[q] for q in near]
-                if source[p] in values:
-                    continue
-                best = max(set(values), key=values.count)
-                if values.count(best) >= 2 and best != EDGE:
-                    shade[p] = best
-                    layer[p] = next(source_layer[q] for q in near
-                                    if source[q] == best)
+    source = list(cells)
+    for j in range(1, h - 1):
+        for p in range(j * w + 1, (j + 1) * w - 1):
+            shade, _, _, _, part = source[p]
+            if part or shade == EDGE:
+                continue
+            near = (source[p - 1], source[p + 1], source[p - w], source[p + w])
+            shades = [n[0] for n in near]
+            if shade in shades:
+                continue
+            best = max(shades, key=shades.count)
+            if shades.count(best) >= 2 and best != EDGE:
+                cells[p] = next(n for n in near if n[0] == best)[:2] + (0, 0, 0)
 
 
-def count_rects(w, h, shade):
-    from_here = 0
+def count_rects(w, h, cells):
+    total = 0
     for y0 in range(0, h, 8):
-        rows = [bytes(shade[y * w:(y + 1) * w]) for y in range(y0, min(h, y0 + 8))]
         above = set()
-        for row in rows:
+        for y in range(y0, min(h, y0 + 8)):
+            row = [(c[0], c[2], c[4]) for c in cells[y * w:(y + 1) * w]] + [None]
             runs, start = set(), 0
             for x in range(1, w + 1):
-                if x == w or row[x] != row[start]:
-                    if row[start]:
+                if row[x] != row[start]:
+                    if row[start][0] or row[start][1]:
                         runs.add((start, x, row[start]))
                     start = x
-            from_here += len(runs - above)
+            total += len(runs - above)
             above = runs
-    return from_here
+    return total
+
+
+def encode(cells):
+    """Numbers for the cells, and what each layer changes in them.
+
+    A cell is 4 x mix + 2 while its main shade is not printed + 1 while its
+    second shade is not. An event is 4 x cell + the bit that its layer clears.
+    """
+    mixes, known = [], {}
+
+    def mix(*key):
+        if key not in known:
+            known[key] = len(mixes)
+            mixes.append(key)
+        return known[key]
+    mix(0, 0, 0)
+    values, events = array.array("H"), []
+    for p, (a, la, b, lb, part) in enumerate(cells):
+        mix(a, 0, 0)
+        bits = 0
+        for bit, shade, n in ((2, a, la), (1, b, lb)):
+            if 0 < shade < BED:
+                bits |= bit
+                events.append((n, p << 2 | bit))
+        values.append(mix(a, b, part) << 2 | bits)
+    events.sort()
+    return values, mixes, events
+
+
+def packed(code, values):
+    values = array.array(code, values)
+    if sys.byteorder == "big":
+        values.byteswap()
+    return base64.b64encode(values.tobytes()).decode()
+
+
+def unpacked(code, text):
+    values = array.array(code)
+    values.frombytes(base64.b64decode(text))
+    if sys.byteorder == "big":
+        values.byteswap()
+    return values
 
 
 def convert(source, target):
@@ -294,20 +385,24 @@ def convert(source, target):
     except (AttributeError, OSError):
         pass
     data = read(source)
-    for cell in (2, 3, 4):
-        w, h, layer, shade = rasterize(data, cell)
-        find_tops(w, h, layer, shade)
-        smooth(w, h, layer, shade)
-        if count_rects(w, h, shade) <= MAX_RECTS:
+    drawn = None
+    for cell, soft in ((1, True), (1, False), (2, False)):
+        if drawn is None or drawn[0] != cell:
+            drawn = (cell,) + rasterize(data, cell)
+        w, h = drawn[1] // SUB, drawn[2] // SUB
+        cells = reduce_dots(*drawn[1:], soft=soft)
+        smooth(w, h, cells)
+        if count_rects(w, h, cells) <= MAX_RECTS:
             break
-    if sys.byteorder == "big":
-        layer.byteswap()
     _, _, _, heights, offsets, times, info = data
-    result = dict(info, version=VERSION, w=w, h=h, cell=cell,
-                  layer=base64.b64encode(layer.tobytes()).decode(),
-                  shade=base64.b64encode(bytes(shade)).decode(),
-                  heights=heights, offsets=offsets, times=times,
-                  size=os.path.getsize(source))
+    values, mixes, events = encode(cells)
+    layers = [n for n, _ in events]
+    result = dict(info, version=VERSION, w=w, h=h, cell=cell, mixes=mixes,
+                  cells=packed("H", values),
+                  events=packed("I", [e for _, e in events]),
+                  done=[bisect.bisect_right(layers, n)
+                        for n in range(len(heights) + 1)],
+                  offsets=offsets, times=times, size=os.path.getsize(source))
     with open(target + ".part", "w") as f:
         json.dump(result, f)
     os.replace(target + ".part", target)
@@ -320,15 +415,18 @@ class Model:
         if d["version"] != VERSION:
             raise ValueError("made by another version")
         self.w, self.h, self.cell = d["w"], d["h"], d["cell"]
-        self.layer = array.array("H", base64.b64decode(d["layer"]))
-        if sys.byteorder == "big":
-            self.layer.byteswap()
-        self.shade = base64.b64decode(d["shade"])
+        self.mixes = [tuple(m) for m in d["mixes"]]  # shade, shade, quarters
+        self._cells, self._upto = unpacked("H", d["cells"]), 0
+        self._events, self._done = unpacked("I", d["events"]), d["done"]
+        # The same cell without a soft edge, for a quick first picture
+        number = {m[0]: n for n, m in enumerate(self.mixes) if not m[2]}
+        number[EDGE] = number.get(BED, 0)
+        self.plain = [number[m[0]] << 2 | bits & 2
+                      for m in self.mixes for bits in range(4)]
         self.offsets, self.times = d["offsets"], d["times"]
         self.count = len(self.offsets)
         self.estimate, self.filament = d["estimate"], d["filament"]
         self.grams, self.size = d["grams"], d["size"]
-        self._cells = (None, None)
 
     def layer_at(self, position):
         """Number of the layer being printed, 0 before the first."""
@@ -347,12 +445,18 @@ class Model:
         return min(1., (now - first) / (total - first))
 
     def cells(self, upto):
-        """One byte per cell: 2 x shade, +1 if above layer `upto`."""
-        if self._cells[0] != upto:
-            self._cells = (upto, bytes(
-                s * 2 + (n > upto) if s else 0
-                for s, n in zip(self.shade, self.layer)))
-        return self._cells[1]
+        """The cells, see encode(), with everything up to layer `upto` printed.
+
+        Always the same array: only what the layers in between change is
+        touched, because this runs inside Klipper.
+        """
+        upto = max(0, min(self.count, upto))
+        a, b = self._done[self._upto], self._done[upto]
+        cells = self._cells
+        for event in self._events[min(a, b):max(a, b)]:
+            cells[event >> 2] ^= event & 3
+        self._upto = upto
+        return cells
 
 
 if __name__ == "__main__":

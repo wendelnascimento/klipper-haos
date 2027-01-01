@@ -12,7 +12,8 @@ alternative to the menu in [display.md](display.md).
 ![Pages](images/screen-pages.png)
 
 * **Live 3D view** of the part you are printing, worked out from the print
-  file. Printed layers have color, the rest is gray.
+  file, in the full resolution of the screen. Printed layers have color, the
+  rest is gray.
 * **Pages** you turn through with the knob: print, 3D layers, temperatures,
   files, tune, filament, move and bed mesh.
 * **Your own look:** seven themes or your own colors, three layouts for the
@@ -86,10 +87,14 @@ pages: home, temps, tune, filament
 
 * The module sends only what changed, one small command at a time, with
   pauses so that the screen can keep up. During a print it sends more
-  slowly. By our calculation a page takes about 0.3 seconds, and the first
-  drawing of the 3D view about 2 seconds.
+  slowly. By our calculation a page takes about 0.3 seconds.
+* The 3D view appears roughly after about 2 seconds and then gets sharp,
+  which takes 10 to 15 seconds during a print (calculated). A new layer only
+  redraws the pixels that change, usually in well under a second. Turning to
+  another page and back draws the whole view again; the knob keeps working.
 * A separate process with the lowest priority reads the print file, so that
-  Klipper never waits for it. Until it is ready, and for files it cannot
+  Klipper never waits for it. This takes a few seconds, for very large files
+  up to about half a minute. Until it is ready, and for files it cannot
   read, the ring is shown.
 * The time left starts from the slicer's estimate and moves towards the
   pace of the current print. It can differ a little from Mainsail, which

@@ -92,18 +92,71 @@ def test_model_time_share_grows_from_start_to_end(cube):
     assert shares == sorted(shares) and shares[0] == 0 and shares[-1] > .99
 
 
+def shades(m):
+    """Main shade, second shade and share of every cell."""
+    return [m.mixes[v >> 2] for v in m.cells(m.count)]
+
+
 def test_model_shows_top_and_leaves_out_the_purge_line(cube):
     _, m = cube
-    assert model.TOP in m.shade
+    found = shades(m)
     # With the 100 mm purge line the 20 mm cube would be much smaller
-    solid = sum(1 for n in m.layer if n)
-    assert solid * m.cell ** 2 > .15 * model.VIEW_W * model.VIEW_H
+    solid = [s[0] for s in found if 0 < s[0] < model.BED]
+    assert len(solid) * m.cell ** 2 > .15 * model.VIEW_W * model.VIEW_H
+    # About a third of a cube seen from the corner is its top, in one piece
+    assert .15 < solid.count(model.TOP) / len(solid) < .5
+    assert found[m.w * (m.h // 2) + m.w // 2][0] != 0
 
 
-def test_model_printed_part_grows(cube):
+def test_model_has_full_resolution_and_soft_edges(cube):
     _, m = cube
-    gray = [sum(v % 2 for v in m.cells(n)) for n in (0, 30, 60, 100)]
+    assert (m.cell, m.w, m.h) == (1, model.VIEW_W, model.VIEW_H)
+    soft = [s for s in shades(m) if s[2]]
+    assert 50 < len(soft) < .1 * m.w * m.h
+    assert {s[2] for s in soft} == {1, 2}
+
+
+def test_model_walls_have_no_stray_tops(cube):
+    """Seen from the side a wall must not get bright specks."""
+    _, m = cube
+    found = [s[0] for s in shades(m)]
+    for x in range(m.w):
+        column = [found[y * m.w + x] for y in range(m.h)]
+        walls = [y for y, s in enumerate(column) if 0 < s <= model.WALL_TONES]
+        if walls:
+            lower = column[walls[len(walls) // 2]:walls[-1]]
+            assert model.TOP not in lower, x
+
+
+def test_model_printed_part_grows_and_can_go_back(cube):
+    _, m = cube
+
+    def waiting(upto):
+        cells = m.cells(upto)
+        return sum(1 for v in cells if v & 2), bytes(cells)
+    steps = (0, 30, 60, 100)
+    up = [waiting(n) for n in steps]
+    gray = [n for n, _ in up]
     assert gray == sorted(gray, reverse=True) and gray[0] > 0 and gray[-1] == 0
+    assert [waiting(n) for n in reversed(steps)] == up[::-1]
+    assert waiting(-5) == up[0] and waiting(1000) == up[-1]
+
+
+def test_model_gets_simpler_when_it_would_take_too_long(cube, tmp_path, monkeypatch):
+    source, target = str(cube[0]), str(tmp_path / "a.json")
+    full = model.Model(cube[0].with_suffix(".json"))
+    assert any(part for _, _, part in full.mixes)
+    w, h, layer, shade = model.rasterize(model.read(source), 1)
+    w, h = w // model.SUB, h // model.SUB
+    hard = model.reduce_dots(w * model.SUB, h * model.SUB, layer, shade, soft=False)
+    model.smooth(w, h, hard)
+    monkeypatch.setattr(model, "MAX_RECTS", model.count_rects(w, h, hard))
+    model.convert(source, target)
+    m = model.Model(target)
+    assert m.cell == 1 and not any(part for _, _, part in m.mixes)
+    monkeypatch.setattr(model, "MAX_RECTS", 1)
+    model.convert(source, target)
+    assert model.Model(target).cell == 2
 
 
 def test_model_without_layer_marks_or_with_absolute_extrusion(tmp_path):
@@ -215,6 +268,31 @@ def test_an_unchanged_page_sends_nothing(cube):
     face.s.layer += 1
     face.render(canvas)
     assert 0 < screen_sim.run(canvas, screen_sim.Screen()) < first / 4
+
+
+def test_3d_view_is_rough_first_and_exact_in_the_end(cube):
+    face = ui.Ui(ui.Settings(), lambda *a: None, lambda: 1.8e9)
+    face.s = status("print", cube[1], random.Random(1))
+    face.s.model, face.s.layer = cube[1], 50
+    canvas, real = draw.Canvas(), screen_sim.Screen()
+    canvas.slow = True
+    face.render(canvas)
+    rough = 0.
+    while canvas.art_coarse is not None or canvas.art_queue:
+        data, wait = canvas.pump()
+        real.feed(data)
+        rough += wait
+    art = canvas.art
+    wanted = [draw.rgb565(art.colors[v]) for v in art.cells]
+
+    def same():
+        have = [real.pixels[art.y + y][art.x + x]
+                for y in range(art.h) for x in range(art.w)]
+        return sum(a == b for a, b in zip(have, wanted)) / len(wanted)
+    assert .8 < same() < 1
+    rest = screen_sim.run(canvas, real)
+    assert same() == 1
+    assert rough < 3 and rough < rest and rough + rest < 30
 
 
 # --- pages ---------------------------------------------------------------------
