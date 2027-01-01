@@ -2,7 +2,8 @@
 
 > **Status: experimental, tested on one printer** with one short print (see
 > the [test report](test-report.md)). Stopping a print and changing the Z
-> offset from the screen have not been tested yet. The pages below are drawn
+> offset from the screen have not been tested yet, nor has the finer 3D view
+> of v0.3.1. The pages below are drawn
 > by a simulator from the exact commands the module sends; the letters on the
 > real screen can look a little different.
 

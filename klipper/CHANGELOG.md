@@ -6,6 +6,8 @@ All notable changes to this app are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.1] - 2027-01-01
+
 ### Changed
 
 - The 3D view of `screen.cfg` uses every pixel of the screen, with soft

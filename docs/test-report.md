@@ -3,13 +3,14 @@
 This report lists **only tests that were actually executed**, with their
 real results. Anything not listed here has not been tested.
 
-## Full-resolution 3D view for the Klipper HAOS screen (unreleased) — 2027-01-01
+## Full-resolution 3D view for the Klipper HAOS screen (v0.3.1, before release) — 2027-01-01
 
 Local, on the maintainer's Windows PC. **No printer and no real screen were
 used.**
 
-* Unit tests: 180 passed (integration tests 80/80), among them the 60 random runs in which the partly
-  updated picture has to be the same as a complete redraw.
+* Unit tests (180), integration tests (80/80), static checks and both screen
+  profile checks passed. The unit tests include 60 random runs in which the
+  partly updated picture has to be the same as a complete redraw.
 * Five real OrcaSlicer files (107 to 2304 layers, 0.6 to 49 MB), **calculated
   from the commands, not measured on a screen**: rough picture 1.3 to 1.9 s,
   sharp picture 7 to 10 s when idle and 10 to 15 s during a print. A new layer
